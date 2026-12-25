@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://saklychiheb.github.io/Resume-sakly-chiheb/sitemap.xml
