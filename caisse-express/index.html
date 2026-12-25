@@ -6,6 +6,7 @@
     <title>Caisse Express - Buvette & Coffee Shop</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
+        .hidden { display: none !important; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         @media print {
@@ -27,23 +28,27 @@
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans h-screen flex flex-col overflow-hidden">
-    <header class="no-print bg-amber-950 text-amber-50 px-4 py-2.5 flex justify-between items-center shadow-md shrink-0">
-        <div class="flex items-center gap-2.5">
+    <header class="no-print bg-amber-950 text-amber-50 px-3 sm:px-4 py-2.5 flex flex-wrap justify-between items-center gap-2 shadow-md shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
             <img id="header-logo" src="" alt="Logo" class="h-9 w-9 rounded-full object-cover bg-amber-900 hidden">
             <div>
-                <h1 id="header-shop-name" class="font-bold text-base leading-tight">Caisse Express Café</h1>
+                <h1 id="header-shop-name" class="font-bold text-base leading-tight truncate">Caisse Express Café</h1>
                 <p class="text-[11px] text-amber-200/80" id="header-stats">Aujourd'hui: 0.000 DT</p>
+                <p class="text-[10px] text-amber-200/80" id="cloud-status">Mode local · synchronisation non configurée</p>
             </div>
         </div>
         <div class="flex items-center gap-1.5">
             <button onclick="openModal('products-modal')" class="bg-amber-800 hover:bg-amber-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">📦 Produits</button>
             <button onclick="openModal('report-modal')" class="bg-amber-800 hover:bg-amber-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">📊 Caisse</button>
+            <button onclick="syncCloudNow()" class="bg-amber-800 hover:bg-amber-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">🔄 Sync</button>
             <button onclick="openModal('settings-modal')" class="bg-amber-800 hover:bg-amber-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">⚙️</button>
         </div>
     </header>
 
     <main class="no-print flex-1 flex flex-col md:flex-row overflow-hidden">
         <section class="flex-1 flex flex-col overflow-hidden p-3 gap-3">
+            <label class="sr-only" for="product-search">Rechercher un produit</label>
+            <input id="product-search" type="search" placeholder="🔎 Rechercher un produit…" oninput="renderProducts()" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200">
             <div id="categories-bar" class="flex gap-2 overflow-x-auto no-scrollbar pb-1 shrink-0"></div>
             <div id="products-grid" class="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 content-start pb-20 md:pb-4"></div>
         </section>
@@ -57,6 +62,20 @@
                 <p class="text-xs text-slate-400 text-center py-6">Cliquez sur un produit pour l'ajouter</p>
             </div>
             <div class="p-3 bg-slate-50 border-t space-y-2.5">
+                <div class="grid grid-cols-2 gap-2 items-center text-xs">
+                    <label for="discount-type" class="font-semibold text-slate-600">Remise</label>
+                    <div class="flex gap-1">
+                        <select id="discount-type" onchange="renderCart()" class="min-w-0 flex-1 rounded-lg border p-1.5">
+                            <option value="percent">%</option>
+                            <option value="fixed">DT</option>
+                        </select>
+                        <input id="discount-value" type="number" min="0" step="0.001" value="0" oninput="renderCart()" aria-label="Valeur de la remise" class="w-20 rounded-lg border p-1.5 text-right">
+                    </div>
+                    <span class="text-slate-500">Sous-total</span>
+                    <span id="cart-subtotal" class="text-right font-semibold">0.000 DT</span>
+                    <span class="text-slate-500">Remise appliquée</span>
+                    <span id="cart-discount" class="text-right font-semibold text-rose-700">− 0.000 DT</span>
+                </div>
                 <div class="flex justify-between items-center text-lg font-black text-amber-950">
                     <span>Total :</span>
                     <span id="cart-total">0.000 DT</span>
@@ -71,7 +90,7 @@
     <div id="receipt-area" class="hidden print:block"></div>
 
     <div id="checkout-modal" class="no-print fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
             <h3 class="text-lg font-bold text-slate-900 text-center">💳 Encaissement</h3>
             <div class="bg-amber-50 p-3 rounded-xl text-center">
                 <p class="text-xs text-amber-800 font-semibold">Total à payer</p>
@@ -83,7 +102,7 @@
             </div>
             <div id="cash-calc-box" class="space-y-2 text-sm">
                 <label class="block text-xs font-bold text-slate-500">Montant reçu (DT)</label>
-                <input type="number" step="0.1" id="cash-received" oninput="calcChange()" placeholder="Ex: 20.000" class="w-full border rounded-lg p-2 font-bold text-lg text-center">
+                <input type="number" min="0" step="0.001" id="cash-received" oninput="calcChange()" placeholder="Ex: 20.000" class="w-full border rounded-lg p-2 font-bold text-lg text-center">
                 <div class="flex justify-between text-sm font-bold pt-1">
                     <span class="text-slate-600">Monnaie à rendre :</span>
                     <span id="cash-change" class="text-emerald-700">0.000 DT</span>
@@ -132,7 +151,7 @@
     <div id="report-modal" class="no-print fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
             <div class="flex justify-between items-center">
-                <h3 class="text-lg font-bold text-slate-900">📊 Clôture de Caisse (Aujourd'hui)</h3>
+                <h3 class="text-lg font-bold text-slate-900">📊 Caisse du jour & historique</h3>
                 <button onclick="closeModal('report-modal')" class="text-2xl text-slate-400 hover:text-slate-700">&times;</button>
             </div>
             <div class="grid grid-cols-2 gap-2 text-center">
@@ -155,12 +174,14 @@
                 <button onclick="exportSalesCSV()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-xl text-xs font-bold">⬇️ Exporter CSV</button>
                 <button onclick="resetDaySales()" class="flex-1 bg-rose-100 hover:bg-rose-200 text-rose-700 py-2 rounded-xl text-xs font-bold">🗑️ Vider la journée</button>
             </div>
+            <label class="sr-only" for="sales-search">Rechercher dans l’historique</label>
+            <input id="sales-search" type="search" oninput="renderReport()" placeholder="Rechercher une vente (date, heure, paiement)…" class="w-full rounded-lg border p-2 text-xs">
             <div id="sales-history-list" class="flex-1 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
         </div>
     </div>
 
     <div id="settings-modal" class="no-print fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center">
                 <h3 class="text-lg font-bold text-slate-900">⚙️ Paramètres du Café</h3>
                 <button onclick="closeModal('settings-modal')" class="text-2xl text-slate-400 hover:text-slate-700">&times;</button>
@@ -175,6 +196,17 @@
                 <input type="text" id="set-phone" placeholder="Téléphone" class="w-full border rounded-lg p-2">
                 <input type="text" id="set-currency" placeholder="Devise (ex: DT)" value="DT" class="w-full border rounded-lg p-2">
                 <button onclick="saveSettings()" class="w-full bg-amber-900 hover:bg-amber-800 text-white py-2.5 rounded-xl font-bold">Enregistrer</button>
+                <div class="border-t pt-3 space-y-2">
+                    <h4 class="font-bold text-slate-800">Synchronisation multi-caisses</h4>
+                    <p class="text-xs text-slate-500">Firebase + Firestore synchronise le stock et les ventes avec des transactions. La configuration du projet n’est pas un mot de passe ; les règles Firestore protègent les données.</p>
+                    <label class="block text-xs font-semibold" for="firebase-config">Configuration Firebase Web (JSON)</label>
+                    <textarea id="firebase-config" rows="5" spellcheck="false" placeholder='{"apiKey":"…","authDomain":"…","projectId":"…","appId":"…"}' class="w-full rounded-lg border p-2 font-mono text-xs"></textarea>
+                    <input type="email" id="firebase-email" autocomplete="username" placeholder="E-mail Firebase" class="w-full rounded-lg border p-2">
+                    <input type="password" id="firebase-password" autocomplete="current-password" placeholder="Mot de passe Firebase" class="w-full rounded-lg border p-2">
+                    <button onclick="connectCloud()" class="w-full rounded-xl bg-blue-700 py-2.5 font-bold text-white">Enregistrer la configuration et se connecter</button>
+                    <button onclick="disableCloud()" id="firebase-signout" class="hidden w-full rounded-xl bg-slate-200 py-2 text-sm font-semibold">Désactiver Firebase et utiliser le mode local</button>
+                    <p class="text-[11px] text-slate-500">Le mot de passe n’est pas sauvegardé par l’application. Créez les comptes de caisse dans Firebase Authentication et désactivez les inscriptions publiques.</p>
+                </div>
             </div>
         </div>
     </div>
@@ -197,41 +229,314 @@
         let activeCategory = "Tout";
         let currentPaymentMethod = "Espèces";
         let tempProdImg = "";
+        let cloudApp = null;
+        let cloudAuth = null;
+        let cloudDb = null;
+        let cloudUser = null;
+        let cloudUnsubscribers = [];
+        let cloudAuthListenerAttached = false;
+        let firebaseSdkPromise = null;
+        let saleInProgress = false;
+        const FIREBASE_CONFIG_KEY = "pos_firebase_config";
 
         window.addEventListener("DOMContentLoaded", () => {
             renderSettings();
             renderCategories();
             renderProducts();
             updateHeaderStats();
+            const savedConfig = localStorage.getItem(FIREBASE_CONFIG_KEY);
+            document.getElementById("firebase-signout").classList.toggle("hidden", !savedConfig);
+            if (savedConfig) {
+                document.getElementById("firebase-config").value = savedConfig;
+                initializeCloud(savedConfig).catch(error => setCloudStatus(error.message, true));
+            }
         });
 
         function fmt(val) { return Number(val || 0).toFixed(3) + " " + (shopSettings.currency || "DT"); }
 
+        function setCloudStatus(message, isError = false) {
+            const status = document.getElementById("cloud-status");
+            status.textContent = message;
+            status.classList.toggle("text-rose-200", isError);
+            status.classList.toggle("text-amber-200/80", !isError);
+        }
+
+        function requireCloudConnection() {
+            if (localStorage.getItem(FIREBASE_CONFIG_KEY) && !cloudUser) {
+                alert("Connectez-vous à Firebase avant de modifier les données partagées.");
+                return false;
+            }
+            return true;
+        }
+
+        function loadFirebaseSdk() {
+            if (!firebaseSdkPromise) {
+                firebaseSdkPromise = (async () => {
+                    const sources = [
+                        "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js",
+                        "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js",
+                        "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"
+                    ];
+                    for (const src of sources) {
+                        if (document.querySelector(`script[src="${src}"]`)) continue;
+                        await new Promise((resolve, reject) => {
+                            const script = document.createElement("script");
+                            script.src = src;
+                            script.onload = resolve;
+                            script.onerror = () => {
+                                script.remove();
+                                reject(new Error("Impossible de charger Firebase. Vérifiez votre connexion Internet."));
+                            };
+                            document.head.appendChild(script);
+                        });
+                    }
+                })().catch(error => {
+                    firebaseSdkPromise = null;
+                    throw error;
+                });
+            }
+            return firebaseSdkPromise;
+        }
+
+        async function initializeCloud(configText) {
+            const config = JSON.parse(configText);
+            if (!config.apiKey || !config.authDomain || !config.projectId || !config.appId) {
+                throw new Error("La configuration Firebase doit contenir apiKey, authDomain, projectId et appId.");
+            }
+            await loadFirebaseSdk();
+            cloudApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(config);
+            if (cloudApp.options.projectId !== config.projectId) {
+                throw new Error("Cette page est déjà connectée à un autre projet Firebase. Rechargez-la pour changer de projet.");
+            }
+            cloudAuth = cloudApp.auth();
+            cloudDb = cloudApp.firestore();
+            if (!cloudAuthListenerAttached) {
+                cloudAuthListenerAttached = true;
+                cloudAuth.onAuthStateChanged(async user => {
+                    cloudUser = user;
+                    document.getElementById("firebase-signout").classList.toggle("hidden", !localStorage.getItem(FIREBASE_CONFIG_KEY));
+                    if (!user) {
+                        stopCloudListeners();
+                        setCloudStatus(localStorage.getItem(FIREBASE_CONFIG_KEY)
+                            ? "Firebase prêt · connexion requise"
+                            : "Mode local · données de cet appareil");
+                        return;
+                    }
+                    setCloudStatus(`Connecté · ${user.email || "caisse"} · synchronisation…`);
+                    try {
+                        await loadCloudData();
+                        listenToCloudData();
+                        setCloudStatus(`Synchronisé · ${user.email || "caisse"}`);
+                    } catch (error) {
+                        setCloudStatus(`Erreur de synchronisation : ${error.message}`, true);
+                    }
+                });
+            }
+        }
+
+        async function connectCloud() {
+            const configText = document.getElementById("firebase-config").value.trim();
+            const email = document.getElementById("firebase-email").value.trim();
+            const password = document.getElementById("firebase-password").value;
+            if (!email || !password) {
+                alert("Saisissez l’e-mail et le mot de passe du compte Firebase de caisse.");
+                return;
+            }
+            try {
+                await initializeCloud(configText);
+                localStorage.setItem(FIREBASE_CONFIG_KEY, configText);
+                await cloudAuth.signInWithEmailAndPassword(email, password);
+                document.getElementById("firebase-password").value = "";
+            } catch (error) {
+                setCloudStatus(error.message, true);
+                alert(`Connexion Firebase impossible : ${error.message}`);
+            }
+        }
+
+        async function disableCloud() {
+            try {
+                if (cloudAuth) await cloudAuth.signOut();
+            } catch (error) {
+                alert(`Déconnexion Firebase impossible : ${error.message}`);
+                return;
+            }
+            localStorage.removeItem(FIREBASE_CONFIG_KEY);
+            cloudUser = null;
+            document.getElementById("firebase-signout").classList.add("hidden");
+            setCloudStatus("Mode local · données de cet appareil conservées");
+        }
+
+        async function syncCloudNow() {
+            if (!cloudUser) {
+                alert("Configurez Firebase et connectez un compte pour synchroniser les caisses.");
+                openModal("settings-modal");
+                return;
+            }
+            try {
+                setCloudStatus("Synchronisation en cours…");
+                await loadCloudData();
+                listenToCloudData();
+                setCloudStatus(`Synchronisé · ${cloudUser.email || "caisse"}`);
+            } catch (error) {
+                setCloudStatus(`Erreur de synchronisation : ${error.message}`, true);
+                alert(`Synchronisation impossible : ${error.message}`);
+            }
+        }
+
+        async function loadCloudData() {
+            const [productSnapshot, salesSnapshot, settingsSnapshot] = await Promise.all([
+                cloudDb.collection("products").get(),
+                cloudDb.collection("sales").get(),
+                cloudDb.collection("settings").doc("main").get()
+            ]);
+            if (productSnapshot.empty && salesSnapshot.empty && !settingsSnapshot.exists) {
+                await seedCloudData();
+                return loadCloudData();
+            }
+            products = productSnapshot.docs.map(doc => ({ ...doc.data(), id: doc.data().id ?? doc.id }));
+            sales = salesSnapshot.docs.map(doc => ({ ...doc.data(), id: doc.data().id ?? doc.id }));
+            if (settingsSnapshot.exists) shopSettings = { ...shopSettings, ...settingsSnapshot.data() };
+            else await cloudDb.collection("settings").doc("main").set(shopSettings);
+            localStorage.setItem("pos_products", JSON.stringify(products));
+            localStorage.setItem("pos_sales", JSON.stringify(sales));
+            localStorage.setItem("pos_settings", JSON.stringify(shopSettings));
+            renderSettings();
+            renderCategories();
+            renderProducts();
+            renderCart();
+            updateHeaderStats();
+            renderReport();
+        }
+
+        function stopCloudListeners() {
+            cloudUnsubscribers.forEach(unsubscribe => unsubscribe());
+            cloudUnsubscribers = [];
+        }
+
+        function listenToCloudData() {
+            stopCloudListeners();
+            cloudUnsubscribers.push(
+                cloudDb.collection("products").onSnapshot(snapshot => {
+                    products = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.data().id ?? doc.id }));
+                    localStorage.setItem("pos_products", JSON.stringify(products));
+                    renderCategories();
+                    renderProducts();
+                    renderProductsManagerList();
+                }, error => setCloudStatus(`Erreur stock : ${error.message}`, true)),
+                cloudDb.collection("sales").onSnapshot(snapshot => {
+                    sales = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.data().id ?? doc.id }));
+                    localStorage.setItem("pos_sales", JSON.stringify(sales));
+                    updateHeaderStats();
+                    renderReport();
+                }, error => setCloudStatus(`Erreur historique : ${error.message}`, true)),
+                cloudDb.collection("settings").doc("main").onSnapshot(snapshot => {
+                    if (!snapshot.exists) return;
+                    shopSettings = { ...shopSettings, ...snapshot.data() };
+                    localStorage.setItem("pos_settings", JSON.stringify(shopSettings));
+                    renderSettings();
+                    renderProducts();
+                    renderCart();
+                }, error => setCloudStatus(`Erreur paramètres : ${error.message}`, true))
+            );
+        }
+
+        async function seedCloudData() {
+            const documents = [
+                ...products.map(product => ({ collection: "products", id: String(product.id), data: product })),
+                ...sales.map(sale => ({ collection: "sales", id: String(sale.id), data: sale })),
+                { collection: "settings", id: "main", data: shopSettings }
+            ];
+            for (let i = 0; i < documents.length; i += 400) {
+                const batch = cloudDb.batch();
+                documents.slice(i, i + 400).forEach(item => {
+                    batch.set(cloudDb.collection(item.collection).doc(item.id), item.data);
+                });
+                await batch.commit();
+            }
+        }
+
+        function cloudSaleId() {
+            return globalThis.crypto?.randomUUID
+                ? crypto.randomUUID()
+                : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? "").replace(/[&<>"']/g, char => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            })[char]);
+        }
+
+        function safeImageUrl(value) {
+            return typeof value === "string" && /^(https:\/\/|data:image\/)/i.test(value) ? value : "";
+        }
+
         function renderSettings() {
             document.getElementById("header-shop-name").textContent = shopSettings.name || "Caisse Express";
             const logoEl = document.getElementById("header-logo");
-            if (shopSettings.logo) { logoEl.src = shopSettings.logo; logoEl.classList.remove("hidden"); }
+            const logoUrl = safeImageUrl(shopSettings.logo);
+            if (logoUrl) {
+                logoEl.src = logoUrl;
+                logoEl.classList.remove("hidden");
+            } else {
+                logoEl.removeAttribute("src");
+                logoEl.classList.add("hidden");
+            }
             document.getElementById("set-name").value = shopSettings.name || "";
             document.getElementById("set-address").value = shopSettings.address || "";
             document.getElementById("set-phone").value = shopSettings.phone || "";
             document.getElementById("set-currency").value = shopSettings.currency || "DT";
         }
 
-        function handleShopLogo(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = ev => { shopSettings.logo = ev.target.result; };
-            reader.readAsDataURL(file);
+        async function compressImage(file, maxDimension = 600) {
+            if (!file || !file.type.startsWith("image/")) throw new Error("Choisissez un fichier image valide.");
+            const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error("Impossible de lire l’image."));
+                reader.onload = () => resolve(reader.result);
+                reader.readAsDataURL(file);
+            });
+            const image = await new Promise((resolve, reject) => {
+                const element = new Image();
+                element.onload = () => resolve(element);
+                element.onerror = () => reject(new Error("Format d’image non pris en charge."));
+                element.src = dataUrl;
+            });
+            const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(image.width * scale));
+            canvas.height = Math.max(1, Math.round(image.height * scale));
+            const context = canvas.getContext("2d");
+            context.fillStyle = "#ffffff";
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            return canvas.toDataURL("image/jpeg", 0.78);
         }
 
-        function saveSettings() {
+        async function handleShopLogo(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            try {
+                shopSettings.logo = await compressImage(file, 400);
+                renderSettings();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        async function saveSettings() {
+            if (!requireCloudConnection()) return;
             shopSettings.name = document.getElementById("set-name").value.trim() || "Mon Coffee Shop";
             shopSettings.address = document.getElementById("set-address").value.trim();
             shopSettings.phone = document.getElementById("set-phone").value.trim();
             shopSettings.currency = document.getElementById("set-currency").value.trim() || "DT";
-            localSettings = JSON.stringify(shopSettings);
-            localStorage.setItem("pos_settings", localSettings);
+            try {
+                if (cloudUser) await cloudDb.collection("settings").doc("main").set(shopSettings, { merge: true });
+                localStorage.setItem("pos_settings", JSON.stringify(shopSettings));
+            } catch (error) {
+                alert(`Paramètres non synchronisés : ${error.message}`);
+                return;
+            }
             renderSettings();
             renderProducts();
             renderCart();
@@ -241,16 +546,25 @@
 
         function renderCategories() {
             const cats = ["Tout", ...new Set(products.map(p => p.cat))];
+            if (!cats.includes(activeCategory)) activeCategory = "Tout";
             const bar = document.getElementById("categories-bar");
             bar.innerHTML = cats.map(c => `
-                <button onclick="activeCategory='${c}'; renderCategories(); renderProducts();"
-                    class="px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition shadow-sm ${activeCategory === c ? 'bg-amber-900 text-white' : 'bg-white text-slate-700 hover:bg-amber-100'}">${c}</button>
+                <button data-category="${escapeHtml(c)}"
+                    class="px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition shadow-sm ${activeCategory === c ? 'bg-amber-900 text-white' : 'bg-white text-slate-700 hover:bg-amber-100'}">${escapeHtml(c)}</button>
             `).join("");
         }
 
         function renderProducts() {
             const grid = document.getElementById("products-grid");
-            const filtered = activeCategory === "Tout" ? products : products.filter(p => p.cat === activeCategory);
+            const query = document.getElementById("product-search").value.trim().toLocaleLowerCase("fr");
+            const filtered = products.filter(p =>
+                (activeCategory === "Tout" || p.cat === activeCategory) &&
+                `${p.name} ${p.cat}`.toLocaleLowerCase("fr").includes(query)
+            );
+            if (filtered.length === 0) {
+                grid.innerHTML = `<p class="col-span-full rounded-xl bg-white p-6 text-center text-sm text-slate-500">Aucun produit trouvé.</p>`;
+                return;
+            }
             grid.innerHTML = filtered.map(p => {
                 const isLow = p.stock <= p.alert && p.stock > 0;
                 const isOut = p.stock <= 0;
@@ -258,41 +572,58 @@
                 <button onclick="addToCart(${p.id})" ${isOut ? 'disabled' : ''}
                     class="relative bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden text-left flex flex-col transition active:scale-95 ${isOut ? 'opacity-50 grayscale' : 'hover:border-amber-500'}">
                     <div class="h-24 w-full bg-amber-50 flex items-center justify-center overflow-hidden">
-                        ${p.img ? `<img src="${p.img}" class="h-full w-full object-cover">` : `<span class="text-3xl">☕</span>`}
+                        ${safeImageUrl(p.img) ? `<img src="${escapeHtml(safeImageUrl(p.img))}" alt="" class="h-full w-full object-cover">` : `<span class="text-3xl">☕</span>`}
                     </div>
                     <span class="absolute top-1.5 right-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${isOut ? 'bg-rose-600 text-white' : isLow ? 'bg-amber-500 text-white' : 'bg-black/60 text-white'}">Stock: ${p.stock}</span>
                     <div class="p-2.5 flex-1 flex flex-col justify-between w-full">
-                        <p class="font-bold text-xs text-slate-800 truncate">${p.name}</p>
-                        <p class="font-black text-sm text-amber-900 mt-1">${fmt(p.price)}</p>
+                        <p class="font-bold text-xs text-slate-800 truncate">${escapeHtml(p.name)}</p>
+                        <p class="font-black text-sm text-amber-900 mt-1">${escapeHtml(fmt(p.price))}</p>
                     </div>
                 </button>`;
             }).join("");
         }
 
-        function handleProdImage(e) {
+        async function handleProdImage(e) {
             const file = e.target.files[0];
             if (!file) return;
-            const reader = new FileReader();
-            reader.onload = ev => { tempProdImg = ev.target.result; };
-            reader.readAsDataURL(file);
+            try {
+                tempProdImg = await compressImage(file);
+            } catch (error) {
+                alert(error.message);
+            }
         }
 
-        function saveProduct(e) {
+        async function saveProduct(e) {
             e.preventDefault();
+            if (!requireCloudConnection()) return;
             const id = document.getElementById("prod-id").value;
             const data = {
                 id: id ? Number(id) : Date.now(),
                 name: document.getElementById("prod-name").value.trim(),
                 cat: document.getElementById("prod-cat").value.trim(),
-                price: parseFloat(document.getElementById("prod-price").value) || 0,
-                stock: parseInt(document.getElementById("prod-stock").value, 10) || 0,
+                price: Number(document.getElementById("prod-price").value),
+                stock: Number(document.getElementById("prod-stock").value),
                 alert: parseInt(document.getElementById("prod-alert").value, 10) || 5,
                 img: tempProdImg
             };
+            if (!data.name || !data.cat || !Number.isFinite(data.price) || data.price < 0 ||
+                !Number.isInteger(data.stock) || data.stock < 0) {
+                alert("Vérifiez le nom, la catégorie, le prix et le stock.");
+                return;
+            }
             if (id) {
-                const idx = products.findIndex(p => p.id === Number(id));
-                if (idx >= 0) { if (!tempProdImg) data.img = products[idx].img; products[idx] = data; }
-            } else { products.push(data); }
+                const idx = products.findIndex(p => String(p.id) === String(id));
+                if (idx >= 0) { if (!tempProdImg) data.img = products[idx].img; }
+            }
+            try {
+                if (cloudUser) await cloudDb.collection("products").doc(String(data.id)).set(data);
+            } catch (error) {
+                alert(`Produit non synchronisé : ${error.message}`);
+                return;
+            }
+            const idx = products.findIndex(p => String(p.id) === String(data.id));
+            if (idx >= 0) products[idx] = data;
+            else products.push(data);
             localStorage.setItem("pos_products", JSON.stringify(products));
             document.getElementById("product-form").reset();
             document.getElementById("prod-id").value = "";
@@ -308,11 +639,11 @@
                 <div class="py-2 flex justify-between items-center gap-2">
                     <div class="flex items-center gap-2 min-w-0">
                         <div class="h-8 w-8 rounded bg-amber-50 flex items-center justify-center overflow-hidden shrink-0">
-                            ${p.img ? `<img src="${p.img}" class="h-full w-full object-cover">` : `☕`}
+                            ${safeImageUrl(p.img) ? `<img src="${escapeHtml(safeImageUrl(p.img))}" alt="" class="h-full w-full object-cover">` : `☕`}
                         </div>
                         <div class="truncate">
-                            <p class="font-bold text-xs truncate">${p.name} <span class="text-slate-400">(${p.cat})</span></p>
-                            <p class="text-[11px] text-slate-500">${fmt(p.price)} • Stock: <strong class="${p.stock <= p.alert ? 'text-rose-600' : ''}">${p.stock}</strong></p>
+                            <p class="font-bold text-xs truncate">${escapeHtml(p.name)} <span class="text-slate-400">(${escapeHtml(p.cat)})</span></p>
+                            <p class="text-[11px] text-slate-500">${escapeHtml(fmt(p.price))} • Stock: <strong class="${p.stock <= p.alert ? 'text-rose-600' : ''}">${escapeHtml(p.stock)}</strong></p>
                         </div>
                     </div>
                     <div class="flex gap-1 shrink-0">
@@ -335,8 +666,15 @@
             tempProdImg = "";
         }
 
-        function deleteProduct(id) {
-            products = products.filter(p => p.id !== id);
+        async function deleteProduct(id) {
+            if (!requireCloudConnection()) return;
+            try {
+                if (cloudUser) await cloudDb.collection("products").doc(String(id)).delete();
+            } catch (error) {
+                alert(`Produit non supprimé : ${error.message}`);
+                return;
+            }
+            products = products.filter(p => String(p.id) !== String(id));
             localStorage.setItem("pos_products", JSON.stringify(products));
             renderCategories();
             renderProducts();
@@ -365,8 +703,25 @@
             renderCart();
         }
 
-        function clearCart() { cart = []; renderCart(); }
-        function getCartTotal() { return cart.reduce((sum, item) => sum + item.price * item.qty, 0); }
+        function clearCart() {
+            cart = [];
+            document.getElementById("discount-value").value = "0";
+            renderCart();
+        }
+        function getCartSubtotal() {
+            return Math.round(cart.reduce((sum, item) => sum + item.price * item.qty, 0) * 1000) / 1000;
+        }
+        function getDiscountAmount() {
+            const value = Number(document.getElementById("discount-value").value) || 0;
+            const bounded = Math.max(0, value);
+            const discount = document.getElementById("discount-type").value === "percent"
+                ? getCartSubtotal() * Math.min(100, bounded) / 100
+                : Math.min(getCartSubtotal(), bounded);
+            return Math.round(discount * 1000) / 1000;
+        }
+        function getCartTotal() {
+            return Math.max(0, Math.round((getCartSubtotal() - getDiscountAmount()) * 1000) / 1000);
+        }
 
         function renderCart() {
             const container = document.getElementById("cart-items");
@@ -378,8 +733,8 @@
                 container.innerHTML = cart.map(item => `
                     <div class="flex justify-between items-center py-1.5 text-xs">
                         <div class="min-w-0 pr-2">
-                            <p class="font-bold text-slate-800 truncate">${item.name}</p>
-                            <p class="text-slate-500">${fmt(item.price)} x ${item.qty}</p>
+                            <p class="font-bold text-slate-800 truncate">${escapeHtml(item.name)}</p>
+                            <p class="text-slate-500">${escapeHtml(fmt(item.price))} x ${escapeHtml(item.qty)}</p>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <button onclick="changeQty(${item.id}, -1)" class="w-6 h-6 rounded bg-slate-200 font-bold">-</button>
@@ -390,6 +745,8 @@
                 `).join("");
                 btn.disabled = false;
             }
+            document.getElementById("cart-subtotal").textContent = fmt(getCartSubtotal());
+            document.getElementById("cart-discount").textContent = "− " + fmt(getDiscountAmount());
             document.getElementById("cart-total").textContent = fmt(getCartTotal());
         }
 
@@ -423,46 +780,102 @@
             document.getElementById("cash-change").textContent = fmt(diff > 0 ? diff : 0);
         }
 
-        function confirmSale(shouldPrint) {
+        async function confirmSale(shouldPrint) {
+            if (cart.length === 0 || saleInProgress) return;
+            if (!requireCloudConnection()) return;
+            const total = getCartTotal();
+            const received = Number(document.getElementById("cash-received").value);
+            if (currentPaymentMethod === "Espèces" && (!Number.isFinite(received) || received < total)) {
+                alert("Le montant reçu doit être au moins égal au total à payer.");
+                document.getElementById("cash-received").focus();
+                return;
+            }
+            saleInProgress = true;
             const now = new Date();
             const sale = {
-                id: Date.now(),
+                id: cloudUser ? cloudSaleId() : Date.now(),
+                createdAt: now.toISOString(),
                 date: now.toLocaleDateString("fr-FR"),
                 time: now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
                 method: currentPaymentMethod,
-                total: getCartTotal(),
+                subtotal: getCartSubtotal(),
+                discount: getDiscountAmount(),
+                total,
+                received: currentPaymentMethod === "Espèces" ? received : total,
+                change: currentPaymentMethod === "Espèces" ? Math.round((received - total) * 1000) / 1000 : 0,
                 items: JSON.parse(JSON.stringify(cart))
             };
-            cart.forEach(item => {
-                const prod = products.find(p => p.id === item.id);
-                if (prod) prod.stock = Math.max(0, prod.stock - item.qty);
-            });
-            localStorage.setItem("pos_products", JSON.stringify(products));
-            sales.unshift(sale);
-            localStorage.setItem("pos_sales", JSON.stringify(sales));
+            try {
+                if (cloudUser) {
+                    const productRefs = cart.map(item => cloudDb.collection("products").doc(String(item.id)));
+                    const saleRef = cloudDb.collection("sales").doc(String(sale.id));
+                    await cloudDb.runTransaction(async transaction => {
+                        const snapshots = await Promise.all(productRefs.map(ref => transaction.get(ref)));
+                        const updates = snapshots.map((snapshot, index) => {
+                            const item = cart[index];
+                            if (!snapshot.exists) throw new Error(`Le produit « ${item.name} » n’existe plus dans le stock partagé.`);
+                            const stock = Number(snapshot.data().stock);
+                            if (Number(snapshot.data().price) !== Number(item.price)) {
+                                throw new Error(`Le prix de « ${item.name} » a changé. Vérifiez le panier avant de réessayer.`);
+                            }
+                            if (!Number.isInteger(stock) || stock < item.qty) {
+                                throw new Error(`Stock insuffisant pour « ${item.name} » (disponible : ${Math.max(0, stock)}).`);
+                            }
+                            return { ref: productRefs[index], stock: stock - item.qty };
+                        });
+                        updates.forEach(update => transaction.update(update.ref, { stock: update.stock }));
+                        transaction.set(saleRef, sale);
+                    });
+                    await loadCloudData();
+                } else {
+                    const unavailable = cart.find(item => {
+                        const product = products.find(p => String(p.id) === String(item.id));
+                        return !product || product.stock < item.qty;
+                    });
+                    if (unavailable) {
+                        throw new Error(`Stock insuffisant pour « ${unavailable.name} ». Actualisez le stock avant de réessayer.`);
+                    }
+                    cart.forEach(item => {
+                        const prod = products.find(p => String(p.id) === String(item.id));
+                        prod.stock -= item.qty;
+                    });
+                    sales.unshift(sale);
+                    localStorage.setItem("pos_products", JSON.stringify(products));
+                    localStorage.setItem("pos_sales", JSON.stringify(sales));
+                }
+            } catch (error) {
+                alert(`Vente non enregistrée : ${error.message}`);
+                if (cloudUser) setCloudStatus(`Erreur d’encaissement : ${error.message}`, true);
+                saleInProgress = false;
+                return;
+            }
             if (shouldPrint) printReceipt(sale);
             cart = [];
+            document.getElementById("discount-value").value = "0";
             renderCart();
             renderProducts();
             updateHeaderStats();
             closeModal("checkout-modal");
+            saleInProgress = false;
         }
 
         function printReceipt(sale) {
             const area = document.getElementById("receipt-area");
             area.innerHTML = `
                 <div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px;">
-                    ${shopSettings.logo ? `<img src="${shopSettings.logo}" style="max-height:40px; margin:0 auto 4px;">` : ""}
-                    <strong style="font-size:14px;">${shopSettings.name}</strong><br>
-                    ${shopSettings.address ? `${shopSettings.address}<br>` : ""}
-                    ${shopSettings.phone ? `Tél: ${shopSettings.phone}<br>` : ""}
-                    <span>${sale.date} - ${sale.time}</span>
+                    ${safeImageUrl(shopSettings.logo) ? `<img src="${escapeHtml(safeImageUrl(shopSettings.logo))}" alt="" style="max-height:40px; margin:0 auto 4px;">` : ""}
+                    <strong style="font-size:14px;">${escapeHtml(shopSettings.name)}</strong><br>
+                    ${shopSettings.address ? `${escapeHtml(shopSettings.address)}<br>` : ""}
+                    ${shopSettings.phone ? `Tél: ${escapeHtml(shopSettings.phone)}<br>` : ""}
+                    <span>${escapeHtml(sale.date)} - ${escapeHtml(sale.time)}</span>
                 </div>
                 <table style="width:100%; font-size:11px; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px;">
-                    ${sale.items.map(i => `<tr><td>${i.qty}x ${i.name}</td><td style="text-align:right;">${(i.price * i.qty).toFixed(3)}</td></tr>`).join("")}
+                    ${sale.items.map(i => `<tr><td>${i.qty}x ${escapeHtml(i.name)}</td><td style="text-align:right;">${(i.price * i.qty).toFixed(3)}</td></tr>`).join("")}
                 </table>
-                <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:13px;"><span>TOTAL :</span><span>${fmt(sale.total)}</span></div>
-                <div style="font-size:11px; margin-top:4px;">Paiement : ${sale.method}</div>
+                ${sale.discount ? `<div style="display:flex; justify-content:space-between; font-size:11px;"><span>Remise :</span><span>− ${escapeHtml(fmt(sale.discount))}</span></div>` : ""}
+                <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:13px;"><span>TOTAL :</span><span>${escapeHtml(fmt(sale.total))}</span></div>
+                ${sale.method === "Espèces" ? `<div style="font-size:11px; margin-top:4px;">Reçu : ${escapeHtml(fmt(sale.received))} · Monnaie : ${escapeHtml(fmt(sale.change))}</div>` : ""}
+                <div style="font-size:11px; margin-top:4px;">Paiement : ${escapeHtml(sale.method)}</div>
                 <div style="text-align:center; margin-top:10px; font-size:11px;">Merci de votre visite !</div>
             `;
             window.print();
@@ -487,26 +900,59 @@
             document.getElementById("rep-count").textContent = todaySales.length;
             document.getElementById("rep-cash").textContent = fmt(cash);
             document.getElementById("rep-card").textContent = fmt(card);
-            document.getElementById("sales-history-list").innerHTML = todaySales.length === 0
-                ? `<p class="text-center text-slate-400 py-4">Aucune vente aujourd'hui.</p>`
-                : todaySales.map(s => `<div class="py-2 flex justify-between items-center"><div><strong>${s.time}</strong> • ${s.method} (${s.items.length} art.)</div><span class="font-bold">${fmt(s.total)}</span></div>`).join("");
+            const query = document.getElementById("sales-search").value.trim().toLocaleLowerCase("fr");
+            const matchingSales = [...sales].sort((a, b) =>
+                String(b.createdAt || `${b.date} ${b.time}`).localeCompare(String(a.createdAt || `${a.date} ${a.time}`))
+            ).filter(s =>
+                `${s.date} ${s.time} ${s.method} ${s.total} ${(s.items || []).map(item => item.name).join(" ")}`.toLocaleLowerCase("fr").includes(query)
+            );
+            document.getElementById("sales-history-list").innerHTML = matchingSales.length === 0
+                ? `<p class="text-center text-slate-400 py-4">Aucune vente correspondante.</p>`
+                : matchingSales.map(s => `
+                    <div class="py-2 flex justify-between items-center gap-2">
+                        <div class="min-w-0"><strong>${escapeHtml(s.date)} · ${escapeHtml(s.time)}</strong> • ${escapeHtml(s.method)} (${(s.items || []).length} art.)<p class="truncate text-slate-500">${escapeHtml((s.items || []).map(item => item.name).join(", "))}</p></div>
+                        <span class="font-bold whitespace-nowrap">${escapeHtml(fmt(s.total))}</span>
+                    </div>
+                `).join("");
         }
 
         function exportSalesCSV() {
-            const rows = [["Date", "Heure", "Mode", "Total"]];
-            getTodaySales().forEach(s => rows.push([s.date, s.time, s.method, s.total.toFixed(3)]));
-            const csv = rows.map(r => r.join(";")).join("\n");
+            const rows = [["Date", "Heure", "Mode", "Sous-total", "Remise", "Total"]];
+            getTodaySales().forEach(s => rows.push([
+                s.date, s.time, s.method, Number(s.subtotal ?? s.total).toFixed(3),
+                Number(s.discount || 0).toFixed(3), Number(s.total).toFixed(3)
+            ]));
+            const csv = rows.map(row => row.map(value => {
+                const safeValue = String(value).replace(/^[=+\-@]/, "'$&");
+                return `"${safeValue.replace(/"/g, '""')}"`;
+            }).join(";")).join("\r\n");
             const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
             a.download = `caisse_${new Date().toISOString().slice(0,10)}.csv`;
             a.click();
+            URL.revokeObjectURL(url);
         }
 
-        function resetDaySales() {
+        async function resetDaySales() {
+            if (!requireCloudConnection()) return;
             if (!confirm("Effacer les ventes d'aujourd'hui ?")) return;
             const today = new Date().toLocaleDateString("fr-FR");
+            try {
+                if (cloudUser) {
+                    const snapshot = await cloudDb.collection("sales").where("date", "==", today).get();
+                    const docs = snapshot.docs;
+                    for (let i = 0; i < docs.length; i += 400) {
+                        const batch = cloudDb.batch();
+                        docs.slice(i, i + 400).forEach(doc => batch.delete(doc.ref));
+                        await batch.commit();
+                    }
+                }
+            } catch (error) {
+                alert(`Ventes non supprimées : ${error.message}`);
+                return;
+            }
             sales = sales.filter(s => s.date !== today);
             localStorage.setItem("pos_sales", JSON.stringify(sales));
             renderReport();
@@ -515,10 +961,21 @@
 
         function openModal(id) {
             if (id === "products-modal") renderProductsManagerList();
-            if (id === "report-modal") renderReport();
+            if (id === "report-modal") {
+                document.getElementById("sales-search").value = "";
+                renderReport();
+            }
             document.getElementById(id).classList.remove("hidden");
         }
         function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+
+        document.getElementById("categories-bar").addEventListener("click", event => {
+            const button = event.target.closest("[data-category]");
+            if (!button) return;
+            activeCategory = button.dataset.category;
+            renderCategories();
+            renderProducts();
+        });
     </script>
 </body>
 </html>
